@@ -114,6 +114,13 @@ async function startServer() {
     res.json({ ok: true, project: 'Mohak Garden City' });
   });
 
+  app.get('/api/public-config', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      googleMapsApiKey: process.env.VITE_GOOGLE_MAPS_API_KEY ?? '',
+    });
+  });
+
   app.get('/api/leads', (_req, res) => {
     res.json({ leads, bookings });
   });

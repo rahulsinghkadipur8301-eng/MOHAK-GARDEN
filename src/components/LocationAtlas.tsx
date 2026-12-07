@@ -711,8 +711,33 @@ function PlacesDiscoveryEngine({
 }
 
 export function LocationAtlas() {
-  const apiKey = (import.meta.env.VITE_GOOGLE_MAPS_API_KEY as string | undefined) ?? '';
+  const buildTimeApiKey = (import.meta.env.VITE_GOOGLE_MAPS_API_KEY as string | undefined) ?? '';
+  const [runtimeApiKey, setRuntimeApiKey] = useState<string>('');
+  const [checkingRuntimeKey, setCheckingRuntimeKey] = useState<boolean>(!buildTimeApiKey);
+  const apiKey = buildTimeApiKey || runtimeApiKey;
   const sectionRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    if (buildTimeApiKey) return;
+    let active = true;
+    fetch('/api/public-config')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { googleMapsApiKey?: string } | null) => {
+        if (!active) return;
+        if (data?.googleMapsApiKey) {
+          setRuntimeApiKey(data.googleMapsApiKey);
+        }
+      })
+      .catch(() => {
+        // Fallback placeholder handles missing key gracefully
+      })
+      .finally(() => {
+        if (active) setCheckingRuntimeKey(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [buildTimeApiKey]);
 
   const [isSectionVisible, setIsSectionVisible] = useState(false);
   const [mapTypeId, setMapTypeId] = useState<'roadmap' | 'hybrid'>('roadmap');
@@ -1052,7 +1077,7 @@ export function LocationAtlas() {
                           )}`}
                         >
                           <Icon className="w-3 h-3 shrink-0" />
-                          <span className="whitespace-nowrap">{place.name}</span>
+                          <span className="max-w-[155px] truncate whitespace-nowrap">{place.name}</span>
                         </div>
                       </AdvancedMarker>
                     );
@@ -1113,6 +1138,13 @@ export function LocationAtlas() {
                   )}
                 </GoogleMap>
               </APIProvider>
+            ) : checkingRuntimeKey ? (
+              <div className="flex h-full w-full flex-col items-center justify-center p-8 text-center text-[#524940]">
+                <Loader2 className="w-7 h-7 text-[#9C7444] animate-spin mb-3" />
+                <p className="font-display text-xl font-semibold text-[#1A1714]">
+                  Loading Interactive Virar East Map…
+                </p>
+              </div>
             ) : (
               <div className="flex h-full w-full flex-col items-center justify-center p-8 text-center text-[#524940]">
                 <MapPin className="w-8 h-8 text-[#9C7444] mb-3" />
