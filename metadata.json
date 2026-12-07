@@ -1,0 +1,6 @@
+{
+  "name": "Mohak Garden City — 3D Architectural Showcase",
+  "description": "Interactive 3D township explorer, virtual show flat walkthrough, seamless site visit booking, and real-time sales lead desk for Mohak Garden City, a 16-acre residential landmark in Virar East.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

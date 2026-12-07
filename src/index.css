@@ -1,0 +1,346 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Cormorant Garamond", Georgia, "Times New Roman", serif;
+  --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-ivory: #F8F5F0;
+  --color-beige: #EFEAE1;
+  --color-stone: #E4DDD1;
+  --color-charcoal: #161412;
+  --color-obsidian: #0D0C0A;
+  --color-champagne: #C9A96E;
+  --color-champagne-light: #E6CFA3;
+  --color-bronze: #8E6E42;
+  --color-sage: #3E5244;
+  --color-soft-white: #FDFBF7;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    font-size: 16px;
+    background-color: var(--color-ivory);
+    color: var(--color-charcoal);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    overflow-x: clip;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: var(--font-display);
+  }
+
+  .font-mono {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+
+  button, a, select, input, textarea {
+    outline-color: var(--color-champagne);
+  }
+}
+
+.text-balance {
+  text-wrap: balance;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ============================================================================
+   LUXURY ARCHITECTURAL GLASSMORPHISM SYSTEM (~45% TRANSPARENCY)
+   ============================================================================ */
+
+@layer components {
+  /* Dark Frosted Glass — sits gracefully over architectural photography & dusk renders */
+  .glass-dark {
+    background: rgba(15, 13, 11, 0.54);
+    backdrop-filter: blur(22px) saturate(140%);
+    -webkit-backdrop-filter: blur(22px) saturate(140%);
+    border: 1px solid rgba(253, 251, 247, 0.16);
+    box-shadow:
+      0 20px 48px rgba(0, 0, 0, 0.28),
+      inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  }
+
+  /* Subtle Translucent Dark Glass (~44% opacity) for floating overlays & captions */
+  .glass-dark-subtle {
+    background: rgba(16, 14, 12, 0.44);
+    backdrop-filter: blur(20px) saturate(135%);
+    -webkit-backdrop-filter: blur(20px) saturate(135%);
+    border: 1px solid rgba(253, 251, 247, 0.15);
+    box-shadow:
+      0 14px 36px rgba(0, 0, 0, 0.22),
+      inset 0 1px 0 rgba(255, 255, 255, 0.10);
+  }
+
+  /* Light Warm Ivory Frosted Glass (~55% opacity) — crisp AA text contrast over stone/images */
+  .glass-light {
+    background: rgba(252, 249, 244, 0.56);
+    backdrop-filter: blur(22px) saturate(145%);
+    -webkit-backdrop-filter: blur(22px) saturate(145%);
+    border: 1px solid rgba(22, 20, 18, 0.10);
+    box-shadow:
+      0 18px 42px rgba(22, 20, 18, 0.08),
+      inset 0 1px 0 rgba(255, 255, 255, 0.65);
+  }
+
+  /* Elevated Light Glass (~74% opacity) for dense reading cards & forms over photography */
+  .glass-light-elevated {
+    background: rgba(252, 249, 244, 0.76);
+    backdrop-filter: blur(24px) saturate(150%);
+    -webkit-backdrop-filter: blur(24px) saturate(150%);
+    border: 1px solid rgba(201, 169, 110, 0.28);
+    box-shadow:
+      0 24px 60px rgba(15, 13, 11, 0.12),
+      inset 0 1px 0 rgba(255, 255, 255, 0.8);
+  }
+
+  /* Champagne Architectural Glass (~46% opacity) for highlight statistics & feature callouts */
+  .glass-champagne {
+    background: rgba(248, 244, 236, 0.46);
+    backdrop-filter: blur(24px) saturate(150%);
+    -webkit-backdrop-filter: blur(24px) saturate(150%);
+    border: 1px solid rgba(201, 169, 110, 0.34);
+    box-shadow:
+      0 16px 40px rgba(22, 20, 18, 0.08),
+      inset 0 1px 0 rgba(255, 255, 255, 0.6);
+  }
+}
+
+/* Custom slim architectural range slider */
+input[type="range"].arch-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+input[type="range"].arch-slider::-webkit-slider-runnable-track {
+  height: 3px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #D8CEC0, #B89356);
+}
+
+input[type="range"].arch-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  margin-top: -6.5px;
+  height: 16px;
+  width: 16px;
+  border-radius: 999px;
+  background: #161412;
+  border: 2px solid #E6CFA3;
+  box-shadow: 0 2px 10px rgba(22, 20, 18, 0.28);
+  transition: transform 160ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+input[type="range"].arch-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.14);
+}
+
+/* Refined Cinematic Camera Drift (compositor-only, slow & dignified) */
+@keyframes hero-cinematic-drift {
+  0% {
+    transform: scale(1.02) translate3d(0, 0, 0);
+  }
+  50% {
+    transform: scale(1.08) translate3d(-0.6%, -0.5%, 0);
+  }
+  100% {
+    transform: scale(1.02) translate3d(0, 0, 0);
+  }
+}
+
+.hero-cinematic-motion {
+  animation: hero-cinematic-drift 28s ease-in-out infinite;
+  will-change: transform;
+}
+
+@keyframes scroll-indicator-pulse {
+  0% {
+    transform: translateY(-100%);
+    opacity: 0;
+  }
+  25% {
+    opacity: 1;
+  }
+  75% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(220%);
+    opacity: 0;
+  }
+}
+
+.scroll-indicator-beam {
+  animation: scroll-indicator-pulse 2.2s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+/* ============================================================================
+   HERO ROYAL LIGHT GOLDEN GLOW & CINEMATIC TEXT MOTION
+   ============================================================================ */
+
+@keyframes royal-gold-shimmer {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+@keyframes royal-gold-breathe {
+  0%, 100% {
+    opacity: 0.42;
+    transform: scale(0.96);
+  }
+  50% {
+    opacity: 0.72;
+    transform: scale(1.04);
+  }
+}
+
+.hero-gold-title {
+  background: linear-gradient(
+    110deg,
+    #FFFDF8 0%,
+    #F5E2BA 18%,
+    #FFFDF5 36%,
+    #E2BE74 52%,
+    #FFF9EA 68%,
+    #EBC982 84%,
+    #FFFDF8 100%
+  );
+  background-size: 260% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 0 22px rgba(238, 204, 134, 0.42))
+    drop-shadow(0 8px 28px rgba(10, 8, 6, 0.75));
+  animation: royal-gold-shimmer 7.2s ease-in-out infinite;
+}
+
+.hero-gold-subtitle {
+  text-shadow:
+    0 0 22px rgba(238, 204, 134, 0.44),
+    0 3px 18px rgba(0, 0, 0, 0.76);
+}
+
+.hero-gold-eyebrow {
+  text-shadow:
+    0 0 16px rgba(235, 208, 152, 0.48),
+    0 2px 12px rgba(0, 0, 0, 0.78);
+}
+
+.hero-gold-aura {
+  animation: royal-gold-breathe 5.8s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+/* Luxury Frosted Glass Optical Specular Sweep (Apple-level refractive glass feel) */
+@keyframes luxury-glass-sweep {
+  0% {
+    transform: translate3d(-135%, 0, 0) skewX(-22deg);
+    opacity: 0;
+  }
+  18% {
+    opacity: 0.75;
+  }
+  42% {
+    transform: translate3d(165%, 0, 0) skewX(-22deg);
+    opacity: 0;
+  }
+  100% {
+    transform: translate3d(165%, 0, 0) skewX(-22deg);
+    opacity: 0;
+  }
+}
+
+@layer components {
+  .hero-glass-ribbon {
+    position: relative;
+    overflow: hidden;
+    background: linear-gradient(
+      135deg,
+      rgba(16, 14, 12, 0.46) 0%,
+      rgba(28, 24, 19, 0.34) 50%,
+      rgba(16, 14, 12, 0.48) 100%
+    );
+    backdrop-filter: blur(22px) saturate(145%);
+    -webkit-backdrop-filter: blur(22px) saturate(145%);
+    border: 1px solid rgba(242, 213, 155, 0.24);
+    box-shadow:
+      0 20px 50px rgba(0, 0, 0, 0.34),
+      inset 0 1px 0 rgba(255, 248, 232, 0.22),
+      inset 0 -1px 0 rgba(201, 169, 110, 0.14);
+  }
+
+  .hero-glass-ribbon::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    width: 48%;
+    pointer-events: none;
+    background: linear-gradient(
+      90deg,
+      rgba(255, 250, 238, 0) 0%,
+      rgba(255, 244, 214, 0.18) 50%,
+      rgba(255, 250, 238, 0) 100%
+    );
+    animation: luxury-glass-sweep 7.5s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  }
+
+  .glass-optical-rim {
+    position: relative;
+    isolation: isolate;
+  }
+
+  .glass-optical-rim::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1px;
+    pointer-events: none;
+    background: linear-gradient(
+      135deg,
+      rgba(255, 248, 234, 0.42) 0%,
+      rgba(201, 169, 110, 0.16) 45%,
+      rgba(255, 255, 255, 0.06) 100%
+    );
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    z-index: 2;
+  }
+}
+
+/* Hide scrollbars cleanly for sleek horizontal touch galleries */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
