@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect, useState } from 'react';
 import { MotionConfig } from 'motion/react';
 import {
   Calendar,
@@ -15,20 +15,58 @@ import { Navbar } from './components/Navbar';
 import { HeroShowcase } from './components/HeroShowcase';
 import { ArchitecturalBackdrop } from './components/ArchitecturalBackdrop';
 import { OverviewStorySection } from './components/OverviewStorySection';
-import { Masterplan3DSection } from './components/Masterplan3DSection';
-import { AmenitiesShowcase } from './components/AmenitiesShowcase';
-import { ResidencesAndEmi } from './components/ResidencesAndEmi';
-import { LocationAtlas } from './components/LocationAtlas';
-import { CinematicReelsSection } from './components/CinematicReelsSection';
-import { LeadCaptureSection } from './components/LeadCaptureSection';
-import { SiteVisitModal } from './components/SiteVisitModal';
-import { AgentDeskDrawer } from './components/AgentDeskDrawer';
 import {
-  WhatsAppConciergeModal,
   WhatsAppFloatingButton,
   WhatsAppIcon,
   buildWhatsAppHref,
 } from './components/WhatsAppConnect';
+
+// Code-split heavy below-the-fold sections & modals so Hero paints instantaneously
+const Masterplan3DSection = lazy(() =>
+  import('./components/Masterplan3DSection').then((m) => ({ default: m.Masterplan3DSection }))
+);
+const AmenitiesShowcase = lazy(() =>
+  import('./components/AmenitiesShowcase').then((m) => ({ default: m.AmenitiesShowcase }))
+);
+const ResidencesAndEmi = lazy(() =>
+  import('./components/ResidencesAndEmi').then((m) => ({ default: m.ResidencesAndEmi }))
+);
+const LocationAtlas = lazy(() =>
+  import('./components/LocationAtlas').then((m) => ({ default: m.LocationAtlas }))
+);
+const CinematicReelsSection = lazy(() =>
+  import('./components/CinematicReelsSection').then((m) => ({ default: m.CinematicReelsSection }))
+);
+const LeadCaptureSection = lazy(() =>
+  import('./components/LeadCaptureSection').then((m) => ({ default: m.LeadCaptureSection }))
+);
+const SiteVisitModal = lazy(() =>
+  import('./components/SiteVisitModal').then((m) => ({ default: m.SiteVisitModal }))
+);
+const AgentDeskDrawer = lazy(() =>
+  import('./components/AgentDeskDrawer').then((m) => ({ default: m.AgentDeskDrawer }))
+);
+const WhatsAppConciergeModal = lazy(() =>
+  import('./components/WhatsAppConnect').then((m) => ({ default: m.WhatsAppConciergeModal }))
+);
+
+function SectionPlaceholder({
+  id,
+  dark = false,
+  minHeight = 'min-h-[420px]',
+}: {
+  id: string;
+  dark?: boolean;
+  minHeight?: string;
+}) {
+  return (
+    <section
+      id={id}
+      aria-busy="true"
+      className={`scroll-mt-24 ${minHeight} ${dark ? 'bg-[#0D0C0A]' : 'bg-[#F8F5F0]'}`}
+    />
+  );
+}
 
 export default function App() {
   const [bookingOpen, setBookingOpen] = useState(false);
@@ -57,71 +95,79 @@ export default function App() {
     return () => window.removeEventListener('gmp-quota-exceeded', onQuotaExceeded);
   }, []);
 
-  // Real-time Server-Sent Events sync for Lead Desk
+  // Real-time Server-Sent Events sync for Lead Desk (only connects when Express backend is present;
+  // avoids failing SSE retries on static Vercel deployments)
   useEffect(() => {
     let active = true;
+    let es: EventSource | null = null;
+
     fetch('/api/leads')
-      .then((res) => (res.ok ? res.json() : null))
+      .then(async (res) => {
+        if (!res.ok) return null;
+        const ct = res.headers.get('content-type') || '';
+        if (!ct.includes('application/json')) return null;
+        return await res.json();
+      })
       .then((data) => {
-        if (active && data) {
-          setLeads(data.leads ?? []);
-          setBookings(data.bookings ?? []);
-        }
+        if (!active || !data) return;
+        setLeads(data.leads ?? []);
+        setBookings(data.bookings ?? []);
+
+        if (typeof EventSource === 'undefined') return;
+        es = new EventSource('/api/leads/stream');
+        es.addEventListener('open', () => {
+          if (active) setStreamConnected(true);
+        });
+        es.addEventListener('snapshot', (event) => {
+          try {
+            const snap = JSON.parse(event.data);
+            if (active) {
+              setLeads(snap.leads ?? []);
+              setBookings(snap.bookings ?? []);
+              setStreamConnected(true);
+            }
+          } catch {
+            // Ignore malformed frame
+          }
+        });
+        es.addEventListener('lead_created', (event) => {
+          try {
+            const lead: LeadRecord = JSON.parse(event.data);
+            setLeads((prev) => [lead, ...prev.filter((l) => l.id !== lead.id)]);
+          } catch {
+            // Ignore
+          }
+        });
+        es.addEventListener('lead_updated', (event) => {
+          try {
+            const updated: LeadRecord = JSON.parse(event.data);
+            setLeads((prev) => prev.map((l) => (l.id === updated.id ? updated : l)));
+          } catch {
+            // Ignore
+          }
+        });
+        es.addEventListener('booking_created', (event) => {
+          try {
+            const { booking, lead }: { booking: SiteVisitRecord; lead: LeadRecord } = JSON.parse(
+              event.data
+            );
+            setBookings((prev) => [booking, ...prev.filter((b) => b.id !== booking.id)]);
+            setLeads((prev) => [lead, ...prev.filter((l) => l.id !== lead.id)]);
+          } catch {
+            // Ignore
+          }
+        });
+        es.onerror = () => {
+          if (active) setStreamConnected(false);
+        };
       })
       .catch(() => {
-        // Fallback silently if offline
+        // Static hosting (e.g. Vercel): silently skip SSE stream
       });
-
-    const es = new EventSource('/api/leads/stream');
-    es.addEventListener('open', () => {
-      if (active) setStreamConnected(true);
-    });
-    es.addEventListener('snapshot', (event) => {
-      try {
-        const data = JSON.parse(event.data);
-        if (active) {
-          setLeads(data.leads ?? []);
-          setBookings(data.bookings ?? []);
-          setStreamConnected(true);
-        }
-      } catch {
-        // Ignore malformed frame
-      }
-    });
-    es.addEventListener('lead_created', (event) => {
-      try {
-        const lead: LeadRecord = JSON.parse(event.data);
-        setLeads((prev) => [lead, ...prev.filter((l) => l.id !== lead.id)]);
-      } catch {
-        // Ignore
-      }
-    });
-    es.addEventListener('lead_updated', (event) => {
-      try {
-        const updated: LeadRecord = JSON.parse(event.data);
-        setLeads((prev) => prev.map((l) => (l.id === updated.id ? updated : l)));
-      } catch {
-        // Ignore
-      }
-    });
-    es.addEventListener('booking_created', (event) => {
-      try {
-        const { booking, lead }: { booking: SiteVisitRecord; lead: LeadRecord } = JSON.parse(
-          event.data
-        );
-        setBookings((prev) => [booking, ...prev.filter((b) => b.id !== booking.id)]);
-        setLeads((prev) => [lead, ...prev.filter((l) => l.id !== lead.id)]);
-      } catch {
-        // Ignore
-      }
-    });
-    es.onerror = () => {
-      if (active) setStreamConnected(false);
-    };
 
     return () => {
       active = false;
-      es.close();
+      es?.close();
     };
   }, []);
 
@@ -154,15 +200,22 @@ export default function App() {
   };
 
   const handleUpdateLeadStatus = async (id: string, status: LeadStatus) => {
-    const res = await fetch(`/api/leads/${encodeURIComponent(id)}/status`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ status }),
-    });
-    if (res.ok) {
-      const data = await res.json();
-      setLeads((prev) => prev.map((l) => (l.id === id ? data.lead : l)));
+    try {
+      const res = await fetch(`/api/leads/${encodeURIComponent(id)}/status`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status }),
+      });
+      const ct = res.headers.get('content-type') || '';
+      if (res.ok && ct.includes('application/json')) {
+        const data = await res.json();
+        setLeads((prev) => prev.map((l) => (l.id === id ? data.lead : l)));
+        return;
+      }
+    } catch {
+      // Static fallback update
     }
+    setLeads((prev) => prev.map((l) => (l.id === id ? { ...l, status } : l)));
   };
 
   return (
@@ -205,55 +258,67 @@ export default function App() {
           />
 
           {/* 3. DEDICATED INTERACTIVE 3D MASTERPLAN — 7 ICONIC 22-STOREY TOWERS */}
-          <Masterplan3DSection
-            onBookTower={(towerName) =>
-              openBookingFlow(
-                towerName.includes('Tower G')
-                  ? '3 BHK'
-                  : towerName.includes('Tower A')
-                    ? '1 BHK'
-                    : '2 BHK',
-                `Priority Tower Enquiry · ${towerName}`
-              )
-            }
-            onOpenFloorPlanPdf={() => setFloorPlanPdfOpen(true)}
-          />
+          <Suspense fallback={<SectionPlaceholder id="masterplan-3d" dark minHeight="min-h-[680px]" />}>
+            <Masterplan3DSection
+              onBookTower={(towerName) =>
+                openBookingFlow(
+                  towerName.includes('Tower G')
+                    ? '3 BHK'
+                    : towerName.includes('Tower A')
+                      ? '1 BHK'
+                      : '2 BHK',
+                  `Priority Tower Enquiry · ${towerName}`
+                )
+              }
+              onOpenFloorPlanPdf={() => setFloorPlanPdfOpen(true)}
+            />
+          </Suspense>
 
           {/* 4. LIFESTYLE & AMENITIES — FROSTED GLASS OVER ACTUAL TOWNSHIP RENDERS */}
-          <AmenitiesShowcase
-            onTourClubhouse={(zoneName) =>
-              openBookingFlow('2 BHK', `Township & ${zoneName} Tour`)
-            }
-          />
+          <Suspense fallback={<SectionPlaceholder id="amenities" minHeight="min-h-[640px]" />}>
+            <AmenitiesShowcase
+              onTourClubhouse={(zoneName) =>
+                openBookingFlow('2 BHK', `Township & ${zoneName} Tour`)
+              }
+            />
+          </Suspense>
 
           {/* 5. RESIDENTIAL CONFIGURATIONS, OFFICIAL E-BLOCK PLANS & EMI ESTIMATOR */}
-          <ResidencesAndEmi
-            onBookPlan={(cfg) => openBookingFlow(cfg, `${cfg} Grand Launch Site Visit`)}
-            onEnquirePlan={(cfg) => scrollToEnquiry(cfg, `${cfg} Grand Launch Cost Sheet Enquiry`)}
-            onOpenFloorPlanPdf={() => setFloorPlanPdfOpen(true)}
-          />
+          <Suspense fallback={<SectionPlaceholder id="configurations" minHeight="min-h-[680px]" />}>
+            <ResidencesAndEmi
+              onBookPlan={(cfg) => openBookingFlow(cfg, `${cfg} Grand Launch Site Visit`)}
+              onEnquirePlan={(cfg) => scrollToEnquiry(cfg, `${cfg} Grand Launch Cost Sheet Enquiry`)}
+              onOpenFloorPlanPdf={() => setFloorPlanPdfOpen(true)}
+            />
+          </Suspense>
 
           {/* 6. LOCATION & CONNECTIVITY — LIVE GOOGLE MAPS AT EXACT VIRAR EAST SITE PIN */}
-          <LocationAtlas />
+          <Suspense fallback={<SectionPlaceholder id="location" minHeight="min-h-[640px]" />}>
+            <LocationAtlas />
+          </Suspense>
 
           {/* 7. OFFICIAL PROJECT FILMS & SITE REELS (4 EQUAL MUTED AUTOPLAY REELS) */}
-          <CinematicReelsSection
-            onBookVisit={() => openBookingFlow('2 BHK', 'Live Site Walkthrough From Project Film')}
-            externalReelId={externalReelId}
-            onClearExternalReel={() => setExternalReelId(null)}
-          />
+          <Suspense fallback={<SectionPlaceholder id="films" dark minHeight="min-h-[580px]" />}>
+            <CinematicReelsSection
+              onBookVisit={() => openBookingFlow('2 BHK', 'Live Site Walkthrough From Project Film')}
+              externalReelId={externalReelId}
+              onClearExternalReel={() => setExternalReelId(null)}
+            />
+          </Suspense>
 
           {/* 8. FROSTED GLASS ENQUIRY & CONVERSION EXPERIENCE */}
-          <LeadCaptureSection
-            preselectedConfig={leadConfig}
-            leadSource={leadSource}
-            onLeadSubmitted={(lead) =>
-              setLeads((prev) => [lead, ...prev.filter((l) => l.id !== lead.id)])
-            }
-            onOpenAgentDesk={() => setAgentDeskOpen(true)}
-            onOpenWhatsApp={() => setWhatsappOpen(true)}
-            liveLeadCount={leads.length}
-          />
+          <Suspense fallback={<SectionPlaceholder id="enquire" dark minHeight="min-h-[580px]" />}>
+            <LeadCaptureSection
+              preselectedConfig={leadConfig}
+              leadSource={leadSource}
+              onLeadSubmitted={(lead) =>
+                setLeads((prev) => [lead, ...prev.filter((l) => l.id !== lead.id)])
+              }
+              onOpenAgentDesk={() => setAgentDeskOpen(true)}
+              onOpenWhatsApp={() => setWhatsappOpen(true)}
+              liveLeadCount={leads.length}
+            />
+          </Suspense>
         </main>
 
         {/* QUIET ARCHITECTURAL MAHARERA FOOTER */}
@@ -264,6 +329,8 @@ export default function App() {
                 <img
                   src={ASSET_IMAGES.officialLogo}
                   alt="Mohak Garden City"
+                  loading="lazy"
+                  decoding="async"
                   className="h-12 w-auto object-contain mix-blend-multiply"
                 />
                 <p className="mt-3 font-display italic text-xl text-[#4A433B]">
@@ -356,7 +423,7 @@ export default function App() {
         {/* FLOATING GLASS WHATSAPP CONNECT BUTTON (DESKTOP) */}
         <WhatsAppFloatingButton onOpenConcierge={() => setWhatsappOpen(true)} />
 
-        {/* COMPACT MOBILE GLASS ACTION BAR (54px height + 56px top nav = 110px / 844px = 13% <= 15% cap) */}
+        {/* COMPACT MOBILE GLASS ACTION BAR */}
         <div className="fixed inset-x-0 bottom-0 z-30 sm:hidden border-t border-white/12 bg-[#12100E]/88 backdrop-blur-xl px-2.5 py-1.5 shadow-[0_-8px_24px_rgba(0,0,0,0.28)]">
           <div className="grid grid-cols-3 gap-1.5">
             {buildWhatsAppHref() ? (
@@ -465,34 +532,46 @@ export default function App() {
           </div>
         )}
 
-        {/* SEAMLESS SITE VISIT BOOKING MODAL */}
-        <SiteVisitModal
-          open={bookingOpen}
-          initialConfig={bookingConfig}
-          contextLabel={bookingContext}
-          onClose={() => setBookingOpen(false)}
-          onBookingConfirmed={(booking, lead) => {
-            setBookings((prev) => [booking, ...prev.filter((b) => b.id !== booking.id)]);
-            setLeads((prev) => [lead, ...prev.filter((l) => l.id !== lead.id)]);
-          }}
-        />
+        {/* SEAMLESS SITE VISIT BOOKING MODAL (code-split, loaded on demand) */}
+        {bookingOpen && (
+          <Suspense fallback={null}>
+            <SiteVisitModal
+              open={bookingOpen}
+              initialConfig={bookingConfig}
+              contextLabel={bookingContext}
+              onClose={() => setBookingOpen(false)}
+              onBookingConfirmed={(booking, lead) => {
+                setBookings((prev) => [booking, ...prev.filter((b) => b.id !== booking.id)]);
+                setLeads((prev) => [lead, ...prev.filter((l) => l.id !== lead.id)]);
+              }}
+            />
+          </Suspense>
+        )}
 
-        {/* REAL-TIME AGENT LEAD DESK DRAWER */}
-        <AgentDeskDrawer
-          open={agentDeskOpen}
-          leads={leads}
-          bookings={bookings}
-          connected={streamConnected}
-          onClose={() => setAgentDeskOpen(false)}
-          onUpdateLeadStatus={handleUpdateLeadStatus}
-        />
+        {/* REAL-TIME AGENT LEAD DESK DRAWER (code-split, loaded on demand) */}
+        {agentDeskOpen && (
+          <Suspense fallback={null}>
+            <AgentDeskDrawer
+              open={agentDeskOpen}
+              leads={leads}
+              bookings={bookings}
+              connected={streamConnected}
+              onClose={() => setAgentDeskOpen(false)}
+              onUpdateLeadStatus={handleUpdateLeadStatus}
+            />
+          </Suspense>
+        )}
 
-        {/* WHATSAPP CONCIERGE MODAL */}
-        <WhatsAppConciergeModal
-          open={whatsappOpen}
-          onClose={() => setWhatsappOpen(false)}
-          onRequestCallback={(cfg) => scrollToEnquiry(cfg, `WhatsApp Concierge · ${cfg}`)}
-        />
+        {/* WHATSAPP CONCIERGE MODAL (code-split, loaded on demand) */}
+        {whatsappOpen && (
+          <Suspense fallback={null}>
+            <WhatsAppConciergeModal
+              open={whatsappOpen}
+              onClose={() => setWhatsappOpen(false)}
+              onRequestCallback={(cfg) => scrollToEnquiry(cfg, `WhatsApp Concierge · ${cfg}`)}
+            />
+          </Suspense>
+        )}
       </div>
     </MotionConfig>
   );

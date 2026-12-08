@@ -1,7 +1,13 @@
-import { ArrowRight, Compass, FileText, Layers, Maximize2, ZoomIn } from 'lucide-react';
-import { TownshipCanvas } from '../three/TownshipCanvas';
+import { Suspense, lazy, useEffect, useRef, useState } from 'react';
+import { ArrowRight, Compass, FileText, Layers, Loader2, Maximize2, ZoomIn } from 'lucide-react';
+import { ASSET_IMAGES } from '../data/propertyData';
 import { RoyalSectionHeader } from './RoyalSectionHeader';
 import { GlassScrollReveal, GlassScrollStage } from './LuxuryGlassScroll';
+
+// Lazy-load the entire Three.js + WebGL masterplan chunk only when scrolled near viewport
+const TownshipCanvas = lazy(() =>
+  import('../three/TownshipCanvas').then((m) => ({ default: m.TownshipCanvas }))
+);
 
 interface Masterplan3DSectionProps {
   onBookTower: (towerContext: string) => void;
@@ -26,13 +32,75 @@ const INTERACTION_CUES = [
   },
 ];
 
+function Masterplan3DPlaceholder({ onActivate }: { onActivate: () => void }) {
+  return (
+    <div
+      className="relative w-full h-[465px] sm:h-[620px] lg:h-[680px] overflow-hidden rounded-2xl border border-[#CFC2AE]/40 bg-[#050D22] flex flex-col items-center justify-center text-center p-6"
+      data-testid="township-3d-placeholder"
+    >
+      <img
+        src={ASSET_IMAGES.heroOasis}
+        alt="Mohak Garden City 7-Tower 3D Masterplan preview"
+        loading="lazy"
+        decoding="async"
+        className="absolute inset-0 h-full w-full object-cover opacity-35"
+      />
+      <div
+        aria-hidden="true"
+        className="absolute inset-0 bg-gradient-to-t from-[#050D22]/92 via-[#050D22]/60 to-[#050D22]/75"
+      />
+      <div className="relative z-10 flex flex-col items-center max-w-md">
+        <Loader2 className="w-7 h-7 text-[#E6CFA3] animate-spin mb-3" />
+        <p className="font-display text-2xl sm:text-3xl font-medium text-[#FDFBF7]">
+          Preparing Real-Time 3D Masterplan
+        </p>
+        <p className="mt-1.5 font-sans text-xs sm:text-sm text-[#D5CBC0]">
+          Seven 22-storey towers &amp; interactive 1, 2 &amp; 3 BHK cutaways.
+        </p>
+        <button
+          type="button"
+          onClick={onActivate}
+          className="mt-4 inline-flex items-center gap-2 rounded-full border border-[#E6CFA3]/50 bg-[#14110E]/80 px-4 py-2 font-sans text-xs font-semibold text-[#F6DFB0] hover:bg-[#E6CFA3] hover:text-[#14110E] transition-colors"
+        >
+          <Compass className="w-3.5 h-3.5" />
+          Launch Interactive 3D
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export function Masterplan3DSection({
   onBookTower,
   onOpenFloorPlanPdf,
 }: Masterplan3DSectionProps) {
+  const sectionRef = useRef<HTMLElement | null>(null);
+  const [shouldMount3D, setShouldMount3D] = useState(false);
+
+  useEffect(() => {
+    const el = sectionRef.current;
+    if (!el || shouldMount3D) return;
+    if (typeof IntersectionObserver === 'undefined') {
+      setShouldMount3D(true);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setShouldMount3D(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: '420px 0px' }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [shouldMount3D]);
+
   return (
     <section
       id="masterplan-3d"
+      ref={sectionRef}
       data-testid="masterplan-3d-section"
       className="relative scroll-mt-24 border-t border-white/10 bg-[#0D0C0A] text-[#FDFBF7] py-12 sm:py-28 overflow-hidden"
     >
@@ -68,7 +136,7 @@ export function Masterplan3DSection({
           </button>
         </RoyalSectionHeader>
 
-        {/* Three Frosted Glass Interaction Cues — Desktop/Tablet Only so Mobile Opens Straight Into 3D Model */}
+        {/* Three Frosted Glass Interaction Cues — Desktop/Tablet Only */}
         <div className="hidden md:grid mb-6 grid-cols-3 gap-4">
           {INTERACTION_CUES.map((cue, idx) => {
             const Icon = cue.icon;
@@ -92,13 +160,19 @@ export function Masterplan3DSection({
           })}
         </div>
 
-        {/* Dedicated Real-Time 3D Masterplan Stage */}
+        {/* Dedicated Real-Time 3D Masterplan Stage (Mounted lazily near viewport) */}
         <GlassScrollStage tone="dark" sheen={false} className="rounded-3xl">
           <div
             id="masterplan"
             className="rounded-3xl glass-optical-rim border border-white/12 bg-[#14110E] p-1 sm:p-2 shadow-[0_30px_90px_rgba(0,0,0,0.55)]"
           >
-            <TownshipCanvas onBookTower={onBookTower} />
+            {shouldMount3D ? (
+              <Suspense fallback={<Masterplan3DPlaceholder onActivate={() => setShouldMount3D(true)} />}>
+                <TownshipCanvas onBookTower={onBookTower} />
+              </Suspense>
+            ) : (
+              <Masterplan3DPlaceholder onActivate={() => setShouldMount3D(true)} />
+            )}
           </div>
         </GlassScrollStage>
 

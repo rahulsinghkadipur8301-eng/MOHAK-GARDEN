@@ -336,6 +336,18 @@ input[type="range"].arch-slider::-webkit-slider-thumb:hover {
   scrollbar-width: none;
 }
 
+@media (max-width: 639px) {
+  .glass-dark,
+  .glass-dark-subtle,
+  .glass-light,
+  .glass-light-elevated,
+  .glass-champagne,
+  .hero-glass-ribbon {
+    backdrop-filter: blur(13px) saturate(132%);
+    -webkit-backdrop-filter: blur(13px) saturate(132%);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;

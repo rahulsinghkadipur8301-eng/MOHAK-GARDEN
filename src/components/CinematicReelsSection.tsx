@@ -82,41 +82,76 @@ export function CinematicReelsSection({
   externalReelId,
   onClearExternalReel,
 }: CinematicReelsSectionProps) {
+  const sectionRef = useRef<HTMLElement | null>(null);
+  const [shouldLoadVideos, setShouldLoadVideos] = useState(false);
+  const [isSectionInView, setIsSectionInView] = useState(false);
   const [unmutedId, setUnmutedId] = useState<string | null>(null);
   const [pausedMap, setPausedMap] = useState<Record<string, boolean>>({});
+  const [userPausedMap, setUserPausedMap] = useState<Record<string, boolean>>({});
   const [theaterIndex, setTheaterIndex] = useState<number | null>(null);
   const videoRefs = useRef<Record<string, HTMLVideoElement | null>>({});
+
+  // Defer attaching the 4 MP4 sources (66 MB total) until user scrolls near #films
+  useEffect(() => {
+    const el = sectionRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') {
+      setShouldLoadVideos(true);
+      setIsSectionInView(true);
+      return;
+    }
+
+    const preloadObserver = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setShouldLoadVideos(true);
+          preloadObserver.disconnect();
+        }
+      },
+      { rootMargin: '320px 0px' }
+    );
+    preloadObserver.observe(el);
+
+    const playObserver = new IntersectionObserver(
+      (entries) => {
+        setIsSectionInView(entries.some((entry) => entry.isIntersecting));
+      },
+      { rootMargin: '80px 0px', threshold: 0.05 }
+    );
+    playObserver.observe(el);
+
+    return () => {
+      preloadObserver.disconnect();
+      playObserver.disconnect();
+    };
+  }, []);
 
   // Auto-open theater modal when Hero "Watch Official Film" is clicked
   useEffect(() => {
     if (!externalReelId) return;
     const idx = PROJECT_REELS.findIndex((r) => r.id === externalReelId);
     if (idx >= 0) {
+      setShouldLoadVideos(true);
       setTheaterIndex(idx);
     }
     onClearExternalReel?.();
   }, [externalReelId, onClearExternalReel]);
 
-  // Ensure all 4 muted videos autoplay smoothly
+  // Synchronize muted autoplay when visible, and pause cleanly when scrolled off-screen
   useEffect(() => {
+    if (!shouldLoadVideos) return;
     for (const reel of PROJECT_REELS) {
       const el = videoRefs.current[reel.id];
       if (!el) continue;
-      el.muted = true;
-      el.play().catch(() => {
-        // Autoplay policy fallback handled gracefully via poster & manual play
-      });
+      if (isSectionInView && theaterIndex === null && !userPausedMap[reel.id]) {
+        el.muted = unmutedId !== reel.id;
+        el.play().catch(() => {
+          // Autoplay policy fallback handled gracefully via poster & manual play
+        });
+      } else {
+        el.pause();
+      }
     }
-  }, []);
-
-  // Keep muted state synchronized (only 1 unmuted at a time; all 4 muted by default)
-  useEffect(() => {
-    for (const reel of PROJECT_REELS) {
-      const el = videoRefs.current[reel.id];
-      if (!el) continue;
-      el.muted = unmutedId !== reel.id;
-    }
-  }, [unmutedId]);
+  }, [shouldLoadVideos, isSectionInView, theaterIndex, userPausedMap, unmutedId]);
 
   useEffect(() => {
     if (theaterIndex === null) return;
@@ -131,10 +166,12 @@ export function CinematicReelsSection({
     const el = videoRefs.current[id];
     if (!el) return;
     if (el.paused) {
+      setUserPausedMap((prev) => ({ ...prev, [id]: false }));
       el.play()
         .then(() => setPausedMap((prev) => ({ ...prev, [id]: false })))
         .catch(() => {});
     } else {
+      setUserPausedMap((prev) => ({ ...prev, [id]: true }));
       el.pause();
       setPausedMap((prev) => ({ ...prev, [id]: true }));
     }
@@ -149,6 +186,7 @@ export function CinematicReelsSection({
   return (
     <section
       id="films"
+      ref={sectionRef}
       data-testid="cinematic-reels-section"
       className="scroll-mt-24 relative overflow-hidden border-t border-white/10 bg-[#151310] text-[#FDFBF7] py-12 sm:py-28"
     >
@@ -181,13 +219,13 @@ export function CinematicReelsSection({
                     ref={(node) => {
                       videoRefs.current[reel.id] = node;
                     }}
-                    src={reel.src}
+                    src={shouldLoadVideos ? reel.src : undefined}
                     poster={reel.poster}
-                    autoPlay
+                    autoPlay={shouldLoadVideos}
                     muted
                     loop
                     playsInline
-                    preload="metadata"
+                    preload={shouldLoadVideos ? 'metadata' : 'none'}
                     onPlay={() => setPausedMap((prev) => ({ ...prev, [reel.id]: false }))}
                     onPause={() => setPausedMap((prev) => ({ ...prev, [reel.id]: true }))}
                     onClick={() => togglePlay(reel.id)}

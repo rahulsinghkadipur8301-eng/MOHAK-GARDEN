@@ -12,13 +12,16 @@ import {
 } from './propertyLogic';
 import {
   MOHAK_SITE_COORDS,
+  VERIFIED_VIRAR_LANDMARKS,
   buildGoogleMapsDirectionsUrl,
+  buildGoogleMapsEmbedUrl,
   buildSiteParcelPolygon,
   classifyPlaceCategory,
   dmsToDecimal,
   formatDistanceMeters,
   formatDurationMillis,
   haversineMeters,
+  isGmpAuthError,
   isGmpQuotaError,
 } from './mapHelpers';
 
@@ -160,4 +163,25 @@ test('converts Mohak Garden City DMS coordinates and computes parcel & route hel
   );
   assert.ok(dirUrl.includes('origin=19.442861,72.815778'));
   assert.ok(dirUrl.includes('travelmode=walking'));
+});
+
+test('builds zero-key Vercel Google Maps embed URLs and detects referrer/auth errors', () => {
+  const defaultEmbed = buildGoogleMapsEmbedUrl({ mapTypeId: 'roadmap' });
+  assert.ok(defaultEmbed.startsWith('https://maps.google.com/maps?'));
+  assert.ok(defaultEmbed.includes('output=embed'));
+  assert.ok(defaultEmbed.includes('t=m'));
+  assert.ok(defaultEmbed.includes('19.442861'));
+
+  const satelliteSearchEmbed = buildGoogleMapsEmbedUrl({
+    query: 'DMart Virar East',
+    mapTypeId: 'hybrid',
+    zoom: 16,
+  });
+  assert.ok(satelliteSearchEmbed.includes('t=k'));
+  assert.ok(satelliteSearchEmbed.includes('DMart'));
+
+  assert.equal(isGmpAuthError('Google Maps JavaScript API error: RefererNotAllowedMapError'), true);
+  assert.equal(isGmpAuthError('InvalidKeyMapError'), true);
+  assert.equal(isGmpAuthError('Network timeout'), false);
+  assert.ok(VERIFIED_VIRAR_LANDMARKS.length >= 6);
 });

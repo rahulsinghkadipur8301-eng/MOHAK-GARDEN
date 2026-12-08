@@ -206,13 +206,17 @@ export function TownshipCanvas({ onBookTower }: TownshipCanvasProps) {
     const exteriorGroup = new THREE.Group();
     scene.add(exteriorGroup);
 
-    const skyTextures: Record<LightingPreset, THREE.CanvasTexture> = {
+    const skyTextures: Partial<Record<LightingPreset, THREE.CanvasTexture>> = {
       twilight: createSkyDomeTexture('twilight'),
-      golden: createSkyDomeTexture('golden'),
-      morning: createSkyDomeTexture('morning'),
+    };
+    const getSkyTexture = (mode: LightingPreset): THREE.CanvasTexture => {
+      if (!skyTextures[mode]) {
+        skyTextures[mode] = createSkyDomeTexture(mode);
+      }
+      return skyTextures[mode]!;
     };
     const skyDomeMat = new THREE.MeshBasicMaterial({
-      map: skyTextures.twilight,
+      map: getSkyTexture('twilight'),
       side: THREE.BackSide,
       fog: false,
       depthWrite: false,
@@ -559,7 +563,7 @@ export function TownshipCanvas({ onBookTower }: TownshipCanvasProps) {
     }
 
     function applyExteriorAtmosphere(mode: LightingPreset) {
-      skyDomeMat.map = skyTextures[mode];
+      skyDomeMat.map = getSkyTexture(mode);
       skyDomeMat.needsUpdate = true;
 
       if (mode === 'twilight') {
@@ -706,15 +710,20 @@ export function TownshipCanvas({ onBookTower }: TownshipCanvasProps) {
       requestRender();
     }
 
+    let canvasInView = true;
+
     function requestRender() {
-      if (disposed) return;
+      if (disposed || !canvasInView || document.hidden) return;
       if (renderBusy) {
         renderDirty = true;
         return;
       }
       renderBusy = true;
       frameId = requestAnimationFrame(() => {
-        if (disposed) return;
+        if (disposed || !canvasInView || document.hidden) {
+          renderBusy = false;
+          return;
+        }
         renderDirty = false;
         const now = performance.now();
         const dt = Math.min((now - lastFrameTime) / 1000, 0.08);
@@ -940,12 +949,39 @@ export function TownshipCanvas({ onBookTower }: TownshipCanvasProps) {
       requestRender();
     };
     window.addEventListener('resize', handleResize);
+
+    const handleVisibilityChange = () => {
+      if (!document.hidden && canvasInView && !disposed) {
+        lastFrameTime = performance.now();
+        requestRender();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
+    let visibilityObserver: IntersectionObserver | null = null;
+    if (typeof IntersectionObserver !== 'undefined') {
+      visibilityObserver = new IntersectionObserver(
+        (entries) => {
+          const inView = entries.some((entry) => entry.isIntersecting);
+          canvasInView = inView;
+          if (inView && !document.hidden && !disposed) {
+            lastFrameTime = performance.now();
+            requestRender();
+          }
+        },
+        { rootMargin: '120px 0px', threshold: 0.01 }
+      );
+      visibilityObserver.observe(mount);
+    }
+
     requestRender();
 
     return () => {
       disposed = true;
       cancelAnimationFrame(frameId);
       clearTimeout(frameId);
+      visibilityObserver?.disconnect();
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
       window.removeEventListener('resize', handleResize);
       renderer.domElement.removeEventListener('pointerdown', handlePointerDown);
       renderer.domElement.removeEventListener('pointerup', handlePointerUp);
@@ -956,9 +992,7 @@ export function TownshipCanvas({ onBookTower }: TownshipCanvasProps) {
       facadePack.dispose();
       contextFacadePack.dispose();
       cityTerrainPack.dispose();
-      skyTextures.twilight.dispose();
-      skyTextures.golden.dispose();
-      skyTextures.morning.dispose();
+      Object.values(skyTextures).forEach((tex) => tex?.dispose());
       estatePodiumTex.dispose();
       lawnTex.dispose();
       asphaltTex.dispose();

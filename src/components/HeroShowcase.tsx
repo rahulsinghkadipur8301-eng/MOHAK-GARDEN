@@ -187,6 +187,8 @@ export function HeroShowcase({
             <img
               src={activeSlide.image}
               alt={activeSlide.alt}
+              fetchPriority={slideIndex === 0 ? 'high' : 'auto'}
+              decoding={slideIndex === 0 ? 'sync' : 'async'}
               className="h-full w-full object-cover object-center hero-cinematic-motion"
             />
           </motion.div>
@@ -285,21 +287,19 @@ export function HeroShowcase({
                         key={`${activeSlide.id}-${word}-${charIdx}`}
                         initial={{
                           opacity: 0,
-                          y: 28,
-                          rotateX: 48,
+                          y: 26,
+                          rotateX: 44,
                           scale: 0.94,
-                          filter: 'blur(6px)',
                         }}
                         animate={{
                           opacity: 1,
                           y: 0,
                           rotateX: 0,
                           scale: 1,
-                          filter: 'blur(0px)',
                         }}
                         transition={{
-                          duration: 0.6,
-                          delay: 0.03 + globalIdx * 0.018,
+                          duration: 0.56,
+                          delay: 0.03 + globalIdx * 0.016,
                           ease: APPLE_LUXURY_EASE,
                         }}
                         className="hero-gold-title inline-block origin-bottom will-change-transform"
@@ -335,7 +335,7 @@ export function HeroShowcase({
               key={`${activeSlide.id}-copy`}
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
-              exit={{ opacity: 0, y: -8, filter: 'blur(3px)' }}
+              exit={{ opacity: 0, y: -8 }}
               transition={{ duration: 0.28, ease: APPLE_LUXURY_EASE }}
               className="flex flex-col items-center"
             >
@@ -363,9 +363,9 @@ export function HeroShowcase({
 
               {/* Desktop Translucent Luxury Glass Caption Ribbon with Specular Sweep */}
               <motion.div
-                initial={{ opacity: 0, y: 14, scale: 0.98, filter: 'blur(4px)' }}
-                animate={{ opacity: 1, y: 0, scale: 1, filter: 'blur(0px)' }}
-                transition={{ duration: 0.62, delay: 0.2, ease: APPLE_LUXURY_EASE }}
+                initial={{ opacity: 0, y: 14, scale: 0.98 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                transition={{ duration: 0.58, delay: 0.18, ease: APPLE_LUXURY_EASE }}
                 className="hidden sm:block mt-4 max-w-2xl rounded-2xl hero-glass-ribbon px-6 py-3.5 will-change-transform"
               >
                 <p className="relative z-10 font-sans text-[15px] text-[#F6F1E8] leading-relaxed text-balance drop-shadow-[0_1px_8px_rgba(0,0,0,0.65)]">

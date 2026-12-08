@@ -1,11 +1,11 @@
 import { PROJECT_MEDIA } from './projectAssets';
 
 export const ASSET_IMAGES = {
-  livingRoom: '/src/assets/images/showflat_living_room_1796593439449.jpg',
-  masterBedroom: '/src/assets/images/showflat_master_bedroom_1796593440920.jpg',
-  modularKitchen: '/src/assets/images/showflat_modular_kitchen_1796593441891.jpg',
-  clubhousePool: '/src/assets/images/clubhouse_pool_dusk_1796593441821.jpg',
-  gardenCourt: '/src/assets/images/township_garden_court_1796593442571.jpg',
+  livingRoom: '/assets/optimized/showflat-living.webp',
+  masterBedroom: '/assets/optimized/showflat-bedroom.webp',
+  modularKitchen: '/assets/optimized/showflat-kitchen.webp',
+  clubhousePool: '/assets/optimized/clubhouse-pool.webp',
+  gardenCourt: '/assets/optimized/garden-court.webp',
   heroOasis: PROJECT_MEDIA.heroOasis,
   aerialSevenTowers: PROJECT_MEDIA.aerialSevenTowers,
   clubhouseEvening: PROJECT_MEDIA.clubhouseEvening,

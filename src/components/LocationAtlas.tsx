@@ -32,7 +32,9 @@ import {
 import {
   MOHAK_DMS_LABEL,
   MOHAK_SITE_COORDS,
+  VERIFIED_VIRAR_LANDMARKS,
   buildGoogleMapsDirectionsUrl,
+  buildGoogleMapsEmbedUrl,
   buildSiteParcelPolygon,
   classifyPlaceCategory,
   formatDistanceMeters,
@@ -711,31 +713,52 @@ function PlacesDiscoveryEngine({
 }
 
 export function LocationAtlas() {
-  const buildTimeApiKey = (import.meta.env.VITE_GOOGLE_MAPS_API_KEY as string | undefined) ?? '';
+  const buildTimeApiKey = (import.meta.env.VITE_GOOGLE_MAPS_API_KEY as string | undefined)?.trim() ?? '';
   const [runtimeApiKey, setRuntimeApiKey] = useState<string>('');
   const [checkingRuntimeKey, setCheckingRuntimeKey] = useState<boolean>(!buildTimeApiKey);
+  const [authFailed, setAuthFailed] = useState<boolean>(false);
   const apiKey = buildTimeApiKey || runtimeApiKey;
+  const useInteractiveEmbed = !checkingRuntimeKey && (!apiKey || authFailed);
   const sectionRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    const onAuthFailure = () => setAuthFailed(true);
+    window.addEventListener('gmp-auth-failure', onAuthFailure);
+    return () => window.removeEventListener('gmp-auth-failure', onAuthFailure);
+  }, []);
 
   useEffect(() => {
     if (buildTimeApiKey) return;
     let active = true;
-    fetch('/api/public-config')
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data: { googleMapsApiKey?: string } | null) => {
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), 1800);
+
+    fetch('/api/public-config', { signal: controller.signal })
+      .then(async (res) => {
+        if (!res.ok) return null;
+        const ct = res.headers.get('content-type') || '';
+        if (!ct.includes('application/json')) return null;
+        return (await res.json()) as { googleMapsApiKey?: string };
+      })
+      .then((data) => {
         if (!active) return;
-        if (data?.googleMapsApiKey) {
-          setRuntimeApiKey(data.googleMapsApiKey);
+        const key = data?.googleMapsApiKey?.trim();
+        if (key) {
+          setRuntimeApiKey(key);
         }
       })
       .catch(() => {
-        // Fallback placeholder handles missing key gracefully
+        // Static hosting (e.g. Vercel without Express backend): fall back cleanly to interactive Google Maps Embed
       })
       .finally(() => {
+        window.clearTimeout(timeoutId);
         if (active) setCheckingRuntimeKey(false);
       });
+
     return () => {
       active = false;
+      window.clearTimeout(timeoutId);
+      controller.abort();
     };
   }, [buildTimeApiKey]);
 
@@ -840,11 +863,47 @@ export function LocationAtlas() {
 
   const handleRecenter = () => {
     setSelectedPlace(null);
+    setActiveHighlightId(null);
+    setSubmittedSearch('');
+    setSearchInput('');
     setRouteSummary(null);
     setRouteError(null);
     setShowProjectInfo(true);
     setRecenterSeq((n) => n + 1);
   };
+
+  // In zero-key Interactive Embed mode (e.g. static Vercel without VITE_GOOGLE_MAPS_API_KEY),
+  // keep the neighbourhood directory & quick-find cards 100% live and synchronized with the Google Map embed.
+  const displayedPlaces: NearbyPlaceItem[] = useInteractiveEmbed
+    ? (() => {
+        const q = submittedSearch.trim().toLowerCase();
+        if (q) {
+          const matched = VERIFIED_VIRAR_LANDMARKS.filter(
+            (p) =>
+              p.name.toLowerCase().includes(q) ||
+              p.typeLabel.toLowerCase().includes(q) ||
+              q.includes(p.name.split(' ')[0].toLowerCase()) ||
+              (q.includes('dmart') && p.id === 'verified-dmart') ||
+              (q.includes('d-mart') && p.id === 'verified-dmart') ||
+              (q.includes('mcdonald') && p.id === 'verified-mcdonalds') ||
+              (q.includes('croma') && p.id === 'verified-croma') ||
+              (q.includes('station') && p.id === 'verified-virar-station')
+          );
+          return matched.length > 0 ? matched : VERIFIED_VIRAR_LANDMARKS;
+        }
+        if (activeCategory === 'all') return VERIFIED_VIRAR_LANDMARKS;
+        return VERIFIED_VIRAR_LANDMARKS.filter((p) => p.category === activeCategory);
+      })()
+    : places;
+
+  const embedMapUrl = buildGoogleMapsEmbedUrl({
+    query: selectedPlace
+      ? `${selectedPlace.name}, Virar East, Maharashtra`
+      : submittedSearch.trim() || null,
+    coords: selectedPlace ? { lat: selectedPlace.lat, lng: selectedPlace.lng } : MOHAK_SITE_COORDS,
+    mapTypeId,
+    zoom: selectedPlace || submittedSearch.trim() ? 15 : 16,
+  });
 
   const mohakDirectMapsUrl = `https://www.google.com/maps/search/?api=1&query=${MOHAK_SITE_COORDS.lat},${MOHAK_SITE_COORDS.lng}`;
 
@@ -954,7 +1013,7 @@ export function LocationAtlas() {
             data-testid="virar-interactive-map"
             className="lg:col-span-7 relative h-[460px] sm:h-[560px] w-full rounded-3xl border border-[#D8CBB8] bg-[#EAE3D7] overflow-hidden shadow-[0_24px_60px_rgba(22,20,18,0.1)]"
           >
-            {apiKey ? (
+            {!useInteractiveEmbed && apiKey && isSectionVisible ? (
               <APIProvider apiKey={apiKey} language="en" region="IN">
                 <GoogleMap
                   defaultCenter={MOHAK_SITE_COORDS}
@@ -1138,23 +1197,25 @@ export function LocationAtlas() {
                   )}
                 </GoogleMap>
               </APIProvider>
-            ) : checkingRuntimeKey ? (
+            ) : checkingRuntimeKey || (!useInteractiveEmbed && !isSectionVisible) ? (
               <div className="flex h-full w-full flex-col items-center justify-center p-8 text-center text-[#524940]">
                 <Loader2 className="w-7 h-7 text-[#9C7444] animate-spin mb-3" />
                 <p className="font-display text-xl font-semibold text-[#1A1714]">
                   Loading Interactive Virar East Map…
                 </p>
+                <p className="mt-1 font-mono text-xs text-[#74695D]">{MOHAK_DMS_LABEL}</p>
               </div>
             ) : (
-              <div className="flex h-full w-full flex-col items-center justify-center p-8 text-center text-[#524940]">
-                <MapPin className="w-8 h-8 text-[#9C7444] mb-3" />
-                <p className="font-display text-2xl font-semibold text-[#1A1714]">
-                  Mohak Garden City · {MOHAK_DMS_LABEL}
-                </p>
-                <p className="mt-2 max-w-md text-sm">
-                  Configure <code className="font-mono text-xs">VITE_GOOGLE_MAPS_API_KEY</code> to activate the live interactive Google Maps neighbourhood explorer.
-                </p>
-              </div>
+              <iframe
+                key={embedMapUrl}
+                data-testid="google-maps-embed-frame"
+                title="Mohak Garden City, Virar East — Interactive Google Map"
+                src={embedMapUrl}
+                loading="lazy"
+                referrerPolicy="no-referrer-when-downgrade"
+                allowFullScreen
+                className="h-full w-full border-0"
+              />
             )}
 
             {/* Floating Top-Left GPS & Re-Center Pill */}
@@ -1356,15 +1417,17 @@ export function LocationAtlas() {
               <div className="flex items-center justify-between text-[11px] text-[#74695D] mb-2">
                 <span>
                   {submittedSearch
-                    ? `Live Google results for "${searchInput || submittedSearch}"`
-                    : `Live Google Places within ${
-                        (
-                          NEARBY_CATEGORIES.find((c) => c.id === activeCategory)?.radius ?? 2200
-                        ) / 1000
-                      } km`}
+                    ? `Google Maps focus: "${searchInput || submittedSearch}"`
+                    : useInteractiveEmbed
+                      ? 'Verified Virar East Landmarks around Mohak'
+                      : `Live Google Places within ${
+                          (
+                            NEARBY_CATEGORIES.find((c) => c.id === activeCategory)?.radius ?? 2200
+                          ) / 1000
+                        } km`}
                 </span>
                 <span className="font-mono tabular-nums font-semibold text-[#1A1714]">
-                  {placesLoading ? '...' : `${places.length} found`}
+                  {!useInteractiveEmbed && placesLoading ? '...' : `${displayedPlaces.length} found`}
                 </span>
               </div>
 
@@ -1372,7 +1435,7 @@ export function LocationAtlas() {
                 data-testid="live-places-list"
                 className="space-y-2 max-h-[260px] overflow-y-auto pr-1"
               >
-                {placesLoading ? (
+                {!useInteractiveEmbed && placesLoading ? (
                   <div className="space-y-2 py-2">
                     {[0, 1, 2, 3].map((idx) => (
                       <div
@@ -1381,16 +1444,16 @@ export function LocationAtlas() {
                       />
                     ))}
                   </div>
-                ) : placesError ? (
+                ) : !useInteractiveEmbed && placesError ? (
                   <div className="rounded-xl border border-[#E5DBCD] bg-[#FAF7F2] p-4 text-xs text-[#5C5349]">
                     {placesError}
                   </div>
-                ) : places.length === 0 ? (
+                ) : displayedPlaces.length === 0 ? (
                   <div className="rounded-xl border border-[#E5DBCD] bg-[#FAF7F2] p-4 text-xs text-[#5C5349]">
                     No places returned for this filter around Mohak Garden City. Try another category or search term.
                   </div>
                 ) : (
-                  places.map((item) => {
+                  displayedPlaces.map((item) => {
                     const isSelected = selectedPlace?.id === item.id;
                     const Icon = getCategoryIcon(item.category);
                     return (
