@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useScroll, useSpring, useTransform } from 'motion/react';
-import { ArrowDown, ArrowRight, ChevronLeft, ChevronRight, FileText, Play } from 'lucide-react';
+import { ArrowDown, ArrowRight, FileText, Play } from 'lucide-react';
 import { ASSET_IMAGES } from '../data/propertyData';
 import type { ConfigType } from '../utils/propertyLogic';
 import { APPLE_LUXURY_EASE } from './LuxuryGlassScroll';
@@ -82,8 +82,7 @@ export function HeroShowcase({
 }: HeroShowcaseProps) {
   const heroRef = useRef<HTMLElement | null>(null);
   const [slideIndex, setSlideIndex] = useState(0);
-  const [direction, setDirection] = useState<1 | -1>(1);
-  const [isPaused, setIsPaused] = useState(false);
+  const direction: 1 | -1 = 1;
 
   const { scrollYProgress } = useScroll({
     target: heroRef,
@@ -105,37 +104,15 @@ export function HeroShowcase({
   const dockY = useTransform(smoothScroll, [0, 0.85], ['0px', '-24px']);
   const dockOpacity = useTransform(smoothScroll, [0, 0.88], [1, 0.68]);
 
-  const goToSlide = useCallback(
-    (nextIndex: number, dir?: 1 | -1) => {
-      const normalized = (nextIndex + HERO_SLIDES.length) % HERO_SLIDES.length;
-      setDirection(dir ?? (normalized >= slideIndex ? 1 : -1));
-      setSlideIndex(normalized);
-    },
-    [slideIndex]
-  );
-
-  const handleNextSlide = useCallback(() => {
-    setDirection(1);
-    setSlideIndex((prev) => (prev + 1) % HERO_SLIDES.length);
-  }, []);
-
-  const handlePrevSlide = useCallback(() => {
-    setDirection(-1);
-    setSlideIndex((prev) => (prev - 1 + HERO_SLIDES.length) % HERO_SLIDES.length);
-  }, []);
-
-  // Graceful luxury auto-advance (pauses while hovering hero controls)
+  // Graceful luxury auto-advance through all architectural slides
   useEffect(() => {
-    if (isPaused) return;
     const timer = window.setInterval(() => {
-      setDirection(1);
       setSlideIndex((prev) => (prev + 1) % HERO_SLIDES.length);
     }, SLIDE_DURATION_MS);
     return () => window.clearInterval(timer);
-  }, [isPaused, slideIndex]);
+  }, []);
 
   const activeSlide = HERO_SLIDES[slideIndex];
-  const nextSlidePreview = HERO_SLIDES[(slideIndex + 1) % HERO_SLIDES.length];
   const whatsappDirectHref = buildWhatsAppHref();
   const taglineWords = activeSlide.tagline.split(' ');
 
@@ -145,8 +122,6 @@ export function HeroShowcase({
     <section
       ref={heroRef}
       data-testid="hero-oasis-section"
-      onMouseEnter={() => setIsPaused(true)}
-      onMouseLeave={() => setIsPaused(false)}
       className="relative isolate min-h-[100svh] flex flex-col justify-between overflow-hidden bg-[#0D0C0A] text-[#FDFBF7] pt-16 sm:pt-24"
     >
       {/* Full-Screen Cinematic Multi-Slide Architectural Stage with Directional Wipe + Optical Zoom */}
@@ -431,75 +406,6 @@ export function HeroShowcase({
               </button>
             )}
           </div>
-        </motion.div>
-
-        {/* Luxury Frosted Glass Slide Transition Controller */}
-        <motion.div
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.8, delay: 0.44, ease: APPLE_LUXURY_EASE }}
-          data-testid="hero-slide-controls"
-          className="mt-3 sm:mt-6 inline-flex items-center gap-2.5 sm:gap-4 rounded-full glass-dark-subtle glass-optical-rim px-2.5 sm:px-4 py-1.5 sm:py-2"
-        >
-          <button
-            type="button"
-            data-testid="hero-prev-slide-btn"
-            onClick={handlePrevSlide}
-            aria-label="Previous architectural slide"
-            className="inline-flex h-7 w-7 sm:h-8 sm:w-8 items-center justify-center rounded-full border border-white/15 text-[#F2E6D0] hover:bg-white/15 hover:text-white transition-colors"
-          >
-            <ChevronLeft className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-          </button>
-
-          {/* Animated Progress Segments */}
-          <div className="flex items-center gap-1.5 sm:gap-2" role="tablist" aria-label="Hero Architectural Slides">
-            {HERO_SLIDES.map((slide, idx) => {
-              const isActive = idx === slideIndex;
-              return (
-                <button
-                  key={slide.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={isActive}
-                  aria-label={`View slide ${idx + 1}: ${slide.sceneLabel}`}
-                  onClick={() => goToSlide(idx, idx >= slideIndex ? 1 : -1)}
-                  className="relative h-1.5 w-6 sm:w-10 rounded-full bg-white/20 overflow-hidden transition-all"
-                >
-                  {isActive && (
-                    <motion.span
-                      key={`${slide.id}-${isPaused ? 'paused' : 'play'}`}
-                      initial={{ scaleX: 0 }}
-                      animate={{ scaleX: isPaused ? 0.55 : 1 }}
-                      transition={{
-                        duration: isPaused ? 0.25 : SLIDE_DURATION_MS / 1000,
-                        ease: 'linear',
-                      }}
-                      className="absolute inset-0 origin-left rounded-full bg-[#E6CFA3]"
-                    />
-                  )}
-                </button>
-              );
-            })}
-          </div>
-
-          <span className="hidden sm:inline-flex items-center gap-2 font-mono text-[11px] tracking-[0.14em] text-[#E6CFA3] pl-1 whitespace-nowrap">
-            <span>0{slideIndex + 1} / 0{HERO_SLIDES.length}</span>
-            <span className="text-white/30" aria-hidden="true">·</span>
-            <span className="font-sans text-xs text-[#E5DDD0] whitespace-nowrap">
-              Next: {nextSlidePreview.sceneLabel}
-            </span>
-          </span>
-
-          <button
-            type="button"
-            data-testid="hero-next-slide-btn"
-            onClick={handleNextSlide}
-            aria-label={`Next slide: ${nextSlidePreview.sceneLabel}`}
-            className="inline-flex items-center gap-1 h-7 sm:h-8 rounded-full bg-[#FDFBF7]/15 border border-white/20 px-2.5 sm:px-3 font-sans text-xs font-medium text-[#FDFBF7] hover:bg-[#E6CFA3] hover:text-[#161412] transition-colors whitespace-nowrap"
-          >
-            <span className="hidden sm:inline">Next Slide</span>
-            <ChevronRight className="w-3.5 h-3.5" />
-          </button>
         </motion.div>
       </motion.div>
 
