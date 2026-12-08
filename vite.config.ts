@@ -4,7 +4,10 @@ import fs from 'fs';
 import path from 'path';
 import {defineConfig} from 'vite';
 
-export default defineConfig(() => {
+export default defineConfig(({ command }) => {
+  if (command === 'build') {
+    process.env.NODE_ENV = 'production';
+  }
   return {
     plugins: [
       react(),
@@ -36,20 +39,16 @@ export default defineConfig(() => {
     build: {
       target: 'es2020',
       cssCodeSplit: true,
+      modulePreload: {
+        resolveDependencies(_filename: string, deps: string[]) {
+          return deps.filter((dep) => !dep.includes('three-vendor'));
+        },
+      },
       rollupOptions: {
         output: {
           manualChunks(id: string) {
-            if (id.includes('node_modules/three')) {
+            if (/[\\/]node_modules[\\/]three[\\/]/.test(id)) {
               return 'three-vendor';
-            }
-            if (id.includes('node_modules/@vis.gl/react-google-maps')) {
-              return 'maps-vendor';
-            }
-            if (id.includes('node_modules/motion') || id.includes('node_modules/framer-motion')) {
-              return 'motion-vendor';
-            }
-            if (id.includes('node_modules/react') || id.includes('node_modules/scheduler')) {
-              return 'react-vendor';
             }
             return undefined;
           },

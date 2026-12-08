@@ -7,6 +7,7 @@ export const ASSET_IMAGES = {
   clubhousePool: '/assets/optimized/clubhouse-pool.webp',
   gardenCourt: '/assets/optimized/garden-court.webp',
   heroOasis: PROJECT_MEDIA.heroOasis,
+  heroOasisMobile: PROJECT_MEDIA.heroOasisMobile,
   aerialSevenTowers: PROJECT_MEDIA.aerialSevenTowers,
   clubhouseEvening: PROJECT_MEDIA.clubhouseEvening,
   podiumTopDown: PROJECT_MEDIA.podiumTopDown,

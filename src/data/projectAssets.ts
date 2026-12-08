@@ -5,6 +5,7 @@ import videoGrandLaunchHighlights from '../SaveVid.Net_AQOqx_ZbwATCwcmjhdrNbGd9n
 
 export const PROJECT_MEDIA = {
   heroOasis: '/assets/optimized/hero-oasis.webp',
+  heroOasisMobile: '/assets/optimized/hero-oasis-mobile.webp',
   emblemGold: '/assets/optimized/official-logo.webp',
   officialLogo: '/assets/optimized/official-logo.webp',
   floorPlanPdf: '/assets/aistudio/MOHAK_CITY_VIRAR_E_BLOCK_FURNITURE_LAYOUT_cf423f1a.pdf',

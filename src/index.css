@@ -212,24 +212,61 @@ input[type="range"].arch-slider::-webkit-slider-thumb:hover {
   }
 }
 
+.hero-gold-title-wrap {
+  filter: drop-shadow(0 4px 16px rgba(10, 8, 6, 0.6));
+}
+
 .hero-gold-title {
   background: linear-gradient(
     110deg,
     #FFFDF8 0%,
-    #F5E2BA 18%,
-    #FFFDF5 36%,
-    #E2BE74 52%,
-    #FFF9EA 68%,
-    #EBC982 84%,
-    #FFFDF8 100%
+    #F5E2BA 22%,
+    #FFFDF5 44%,
+    #E2BE74 62%,
+    #FFF9EA 80%,
+    #EBC982 100%
   );
-  background-size: 260% auto;
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  filter: drop-shadow(0 0 22px rgba(238, 204, 134, 0.42))
-    drop-shadow(0 8px 28px rgba(10, 8, 6, 0.75));
-  animation: royal-gold-shimmer 7.2s ease-in-out infinite;
+}
+
+@keyframes hero-glint-beam {
+  0% {
+    transform: translate3d(-130%, 0, 0) skewX(-24deg);
+    opacity: 0;
+  }
+  18% {
+    opacity: 0.65;
+  }
+  42% {
+    transform: translate3d(260%, 0, 0) skewX(-24deg);
+    opacity: 0;
+  }
+  100% {
+    transform: translate3d(260%, 0, 0) skewX(-24deg);
+    opacity: 0;
+  }
+}
+
+.hero-glint-sweep {
+  animation: hero-glint-beam 6.8s cubic-bezier(0.22, 1, 0.36, 1) 0.4s infinite;
+  will-change: transform, opacity;
+}
+
+@keyframes hero-copy-in {
+  from {
+    opacity: 0.15;
+    transform: translate3d(0, 10px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.hero-copy-enter {
+  animation: hero-copy-in 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .hero-gold-subtitle {
@@ -266,6 +303,51 @@ input[type="range"].arch-slider::-webkit-slider-thumb:hover {
     transform: translate3d(165%, 0, 0) skewX(-22deg);
     opacity: 0;
   }
+}
+
+@keyframes glass-stage-sheen {
+  0% {
+    transform: translate3d(-120%, 0, 0) skewX(-22deg);
+    opacity: 0;
+  }
+  30% {
+    opacity: 0.85;
+  }
+  100% {
+    transform: translate3d(260%, 0, 0) skewX(-22deg);
+    opacity: 0;
+  }
+}
+
+.glass-stage-sheen-once {
+  animation: glass-stage-sheen 1.25s cubic-bezier(0.16, 1, 0.3, 1) 0.12s both;
+}
+
+/* Pure GPU-composited Apple-style Scroll Reveals (zero Framer Motion runtime) */
+.reveal-header,
+.reveal-card,
+.reveal-stage {
+  opacity: 0.16;
+  transform: translate3d(0, 18px, 0);
+  transition:
+    opacity 0.56s cubic-bezier(0.16, 1, 0.3, 1),
+    transform 0.56s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.reveal-stage-scale {
+  transform: translate3d(0, 16px, 0) scale(0.985);
+}
+
+.reveal-header.reveal-visible,
+.reveal-card.reveal-visible,
+.reveal-stage.reveal-visible {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
+}
+
+/* Deferred section wrapper (DOM mounting is already gated by DeferredSection IntersectionObserver) */
+.section-defer {
+  contain: layout style;
 }
 
 @layer components {
